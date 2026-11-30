@@ -28,3 +28,11 @@ passes live messages between players' devices. The host's device still runs the 
 
 ## Run it on your own computer
 `npm install` then `npm start`, and open http://localhost:10000
+
+## iPhone/iPad app (branch `ios`)
+
+`app/` is the game packed as a native app with Capacitor 8. All game files (page, music, sound, voice) are inside the app, so single player works offline; online matches connect to the Render server.
+
+- `app/make-www.sh` builds `app/www/` from `public/` (server address set to Render, web-app-only bits removed).
+- `app/ios/` is the Xcode project (bundle ID `com.spencerwischmeier.dustlinetactics`).
+- `codemagic.yaml` builds it on Codemagic's Macs and uploads it to TestFlight. No Mac needed.

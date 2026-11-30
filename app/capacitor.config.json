@@ -1,0 +1,12 @@
+{
+  "appId": "com.spencerwischmeier.dustlinetactics",
+  "appName": "Dustline Tactics",
+  "webDir": "www",
+  "backgroundColor": "#14110c",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile"
+  }
+}

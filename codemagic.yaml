@@ -1,0 +1,43 @@
+# Codemagic: builds the iPhone/iPad app from app/ and uploads it to TestFlight.
+# Start it by hand in Codemagic (branch: ios, workflow: "iOS - TestFlight").
+# Needs: an App Store Connect API key in Codemagic (Integrations > Developer Portal) named "Dustline",
+# and an Apple Distribution certificate + App Store provisioning profile for the bundle ID in Codemagic's
+# code signing identities (ios_signing below picks them up).
+workflows:
+  ios-testflight:
+    name: iOS - TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Dustline
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.spencerwischmeier.dustlinetactics
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install Capacitor
+        working_directory: app
+        script: npm ci
+      - name: Pack the game files into the app
+        working_directory: app
+        script: ./make-www.sh
+      - name: Copy them into the Xcode project
+        working_directory: app
+        script: npx cap sync ios
+      - name: Signing certificate and profile
+        script: xcode-project use-profiles --project app/ios/App/App.xcodeproj
+      - name: Build the app
+        script: |
+          xcode-project build-ipa \
+            --project app/ios/App/App.xcodeproj \
+            --scheme App \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
