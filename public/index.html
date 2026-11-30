@@ -1765,7 +1765,7 @@ function mxNext(m,k){const P=MXP[m],i=P.indexOf(k);for(let j=1;j<=P.length;j++){
 function swAllOn(){return !!(G&&!G.cp&&G.swAll&&Object.keys(G.swAll).length);}
 /* start whatever should be playing now; g is true inside a tap */
 function mxSync(g){if(!MX.on)return null;
- if(G&&!atMenu&&!G.demo&&MX.G!==G){MX.G=G;let n=0;try{n=(+localStorage.getItem('dl_mxr')||0);localStorage.setItem('dl_mxr',String(n+1));}catch(e){}MX.pk={calm:MXP.calm[n%MXP.calm.length],combat:MXP.combat[n%MXP.combat.length],sw:Math.random()<.5?'sw1':'sw2'};MX.nx={};MX.swPre=0;MX.mode='calm';MX.mT=-99;MX.warm=performance.now()+8000;MU.heat=0;for(const k of MXP.calm.concat(MXP.combat,MXP.sw)){const a=MX.a[k];if(a._st>=3&&a.paused)try{a.currentTime=0;}catch(e){}}}
+ if(G&&!atMenu&&!G.demo&&MX.G!==G){MX.G=G;let n=0;try{n=(+localStorage.getItem('dl_mxr')||0);localStorage.setItem('dl_mxr',String(n+1));}catch(e){}MX.pk={calm:MXP.calm[n%MXP.calm.length],combat:MXP.combat[n%MXP.combat.length],sw:Math.random()<.5?'sw1':'sw2'};MX.nx={};MX.swPre=0;MX.mode='calm';MX.mT=-99;MX.warm=performance.now()+(MX.volOK?8000:700);MU.heat=0;for(const k of MXP.calm.concat(MXP.combat,MXP.sw)){const a=MX.a[k];if(a._st>=3&&a.paused)try{a.currentTime=0;}catch(e){}}}
  const w=mxWant();
  if(w&&!MXT[w][2]&&MX.endG!==G){MX.endG=G;const a=MX.a[w];if(a._st>=3)try{a.pause();a.currentTime=0;}catch(e){}MX.cv[w]=1;}
  if(w){const a=MX.a[w];if(a.paused&&!(a.ended&&!a.loop&&a._st>=3)&&(g||!MX.blk))mxStart(w);}
@@ -1785,9 +1785,12 @@ function mxTick(){voxPump();sxTick();const now=performance.now(),dt=Math.min(.5,
  /* ...and are fetched ahead once a player has four of the five standing */
  if(G&&!atMenu&&!G.demo&&!G.cp&&MX.swPre!==G&&now-(MX.swC||0)>2000){MX.swC=now;let near=swAllOn();for(const T of [0,1])if(!near&&SWK.filter(k=>G.blds.some(b=>b.team===T&&b.type===k&&b.built&&b.hp>0)).length>=4)near=true;
   if(near){MX.swPre=G;for(const k of ['sw1','sw2']){const a=MX.a[k];if(a&&a._st===2&&!MX.fail[k]){mxSrc(k);try{a.load();}catch(e){}}}}}
- if(MX.warm&&now>MX.warm&&MXM[w]==='calm'){MX.warm=0;const ck=mxPk('combat'),a=ck&&MX.a[ck];if(a&&a._st===2){mxSrc(ck);try{a.load();}catch(e){}}}
+ if(MX.warm&&now>MX.warm&&(MXM[w]==='calm'||MXM[w]==='combat')){MX.warm=0;const ck=mxPk('combat'),a=ck&&MX.a[ck];if(!MX.volOK&&AC){for(const m of ['calm','combat']){const kk=mxPk(m),b=kk&&MX.a[kk];if(b&&kk!==w&&b.paused&&b._st>=2&&!MX.fail[kk])mxStart(kk);}}else if(a&&a._st===2){mxSrc(ck);try{a.load();}catch(e){}}}
  for(const k in MX.a){const a=MX.a[k],on=k===w&&!MX.fail[k];let cv=MX.cv[k];cv=on?(hold?cv:Math.min(1,cv+dt/(MXT[k][2]?2.2:.3))):hold&&!a.paused?cv:Math.max(0,cv-dt/(quick?.7:2.2));MX.cv[k]=cv;if(a._st<3)continue;
-  mxVol(k,cv*duck*mvol()*MXT[k][1]);if(!on&&!a.paused&&(cv<=0||(!MX.volOK&&!MX.gn[k])))try{a.pause();}catch(e){}}}
+  mxVol(k,cv*duck*mvol()*MXT[k][1]);if(!on&&!a.paused&&(cv<=0||(!MX.volOK&&!MX.gn[k]))&&!mxKeep(k))try{a.pause();}catch(e){}}}
+/* engine route only: the battle's two songs keep playing (silently when not heard) for the whole battle */
+function mxKeep(k){return !MX.volOK&&!!MX.gn[k]&&!!(G&&!atMenu&&!G.demo&&!G.over)&&MX.pk&&(k===MX.pk.calm||k===MX.pk.combat)&&!MX.fail[k];}
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MX.on&&!MX.volOK)MX.warm=performance.now()+500;});
 function mxHush(){for(const k in MX.a){MX.cv[k]=0;const a=MX.a[k];if(a._st>=3){mxVol(k,0);try{a.pause();}catch(e){}}}}
 /* ---------- the Sounds menu ----------
    One button on the main menu and one in the pause menu open it. Three sliders, 0 to 100, set the level of the music, the voice lines
