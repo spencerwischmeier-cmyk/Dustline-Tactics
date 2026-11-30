@@ -1611,9 +1611,10 @@ function gqHtml(){return '<p class="lb">Graphics · <b id="gqn">'+GQN[GQ]+'</b><
 let FPSON=false;try{FPSON=localStorage.getItem('dl_fps')==='1';}catch(e){}
 const FPST={n:0,w:0,acc:0,el:null};
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='fpsb')setFps(e.target.checked);});
+function sndCount(){if(!AC)return ' · snd off';let n=0,ok=0,bad=0;for(const k in SFR){n++;if(SX.buf[k])ok++;else if(SX.fail[k])bad++;}return ' · snd '+ok+'/'+n+(bad?' ✕'+bad:'');}
 function setFps(v){FPSON=!!v;try{localStorage.setItem('dl_fps',FPSON?'1':'0');}catch(e){}if(!FPSON&&FPST.el)FPST.el.style.display='none';}
 function fpsTick(ms){if(!FPSON||!(ms>0))return;const F=FPST;if(!F.el){F.el=document.createElement('div');F.el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 50px);z-index:99;pointer-events:none;font:600 11px/1.3 ui-monospace,Menlo,monospace;color:#ffe9b0;background:rgba(10,8,4,.62);padding:2px 6px;border-radius:5px;white-space:pre';document.body.appendChild(F.el);}
- F.el.style.display='';F.n++;F.acc+=ms;if(ms>F.w)F.w=ms;if(F.acc>=1000){F.el.textContent=Math.round(F.n*1000/F.acc)+'fps · '+Math.round(F.w)+'ms · '+DPR.toFixed(1)+'x'+(G?' · '+G.units.length+'u':'');F.n=0;F.acc=0;F.w=0;}}
+ F.el.style.display='';F.n++;F.acc+=ms;if(ms>F.w)F.w=ms;if(F.acc>=1000){F.el.textContent=Math.round(F.n*1000/F.acc)+'fps · '+Math.round(F.w)+'ms · '+DPR.toFixed(1)+'x'+(G?' · '+G.units.length+'u':'')+sndCount();F.n=0;F.acc=0;F.w=0;}}
 function setGQ(v){GQ=clamp(v|0,0,3);try{localStorage.setItem('dl_gq',''+GQ);}catch(e){}ground=null;CLOUDS=null;if(GQ===0){PT=[];DC=[];TRK=[];}resize();const n=$('gqn'),d=$('gqd');if(n)n.textContent=GQN[GQ];if(d)d.textContent=GQD[GQ];}
 let CLOUDS=null,frN=0;const PCAP=()=>[0,380,620,900][GQ];
 let PCUR=0;try{PCUR=Math.min(6,Math.max(0,+localStorage.getItem('dl_cur')|0));}catch(e){}
@@ -1840,8 +1841,8 @@ const VOX={start:[.72,.07,1.96,1,3],built:[1.37,.01,1.72,0,5],air:[1.25,0,1.41,0
  brdest:[1.03,0,1.27,1,6],brfix:[.72,0,1.04,0,6],trlost:[1.24,.03,1.25,1,8],enmove:[1.75,0,1.66,1,60],stormrdy:[.88,0,1.33,1,5],cxdown:[1.19,.04,1.46,2,4],contest:[1.23,.03,1.38,1,20],capint:[1.24,.04,1.34,1,15],rkthit:[.88,0,1.16,2,5],shieldup:[1.01,0,1.46,1,3],scanok:[1.09,0,1.56,0,3],supply:[1.53,.01,1.48,0,3],surge:[1.09,0,1.51,1,3],refit:[1.05,.02,1.5,0,3]},
  VX={buf:{},fail:{},st:0,q:[],cur:null,curP:-1,until:0,last:{},tts:0,gain:.9,w:0,log:[],rs:null,rl:'',rt:-1e9,rgain:.8,rlog:[]};
 function voxLoad(){if(VX.st||!AC||sndM!==0||typeof fetch==='undefined')return;VX.st=1;
- for(const k of Object.keys(VOX).concat(Object.keys(VOR))){const bad=()=>{VX.fail[k]=1;};
-  try{fetch('voice/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(ab=>new Promise((ok,no)=>{try{const p=AC.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no);}catch(e){no(e);}})).then(b=>{VX.buf[k]=b;voxPump();}).catch(bad);}catch(e){bad();}}}
+ for(const k of Object.keys(VOX).concat(Object.keys(VOR))){let tries=0;const go=()=>{const bad=()=>{if(++tries<=2){setTimeout(go,800+400*tries);return;}VX.fail[k]=1;};
+  try{fetch('voice/'+k+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(ab=>new Promise((ok,no)=>{try{const p=AC.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no);}catch(e){no(e);}})).then(b=>{VX.buf[k]=b;voxPump();}).catch(bad);}catch(e){bad();}};go();}}
 function voxCut(){if(VX.cur){try{VX.cur.stop();}catch(e){}VX.cur=null;}VX.until=0;VX.curP=-1;}
 function voxStop(){VX.q.length=0;voxCut();voxHush();}
 /* ask for a line. True means it is being said, is queued, or was said a moment ago, so the caller need not speak the alert itself */
@@ -1993,7 +1994,7 @@ function sxCut(b,R,loop){const sr=b.sampleRate,i0=Math.max(0,Math.min(b.length-1
  return o;}
 /* fetch and prepare the recordings, three files at a time, battle sounds first; nothing is fetched while sound is off */
 function sxLoad(){if(SX.st||!AC||mute||typeof fetch==='undefined')return;SX.st=1;const F={},order=[];for(const k in SFR){const f=SFR[k][0];if(!F[f]){F[f]=[];order.push(f);}F[f].push(k);}
- let i=0;const next=()=>{if(i>=order.length)return;const f=order[i++],bad=()=>{for(const k of F[f])SX.fail[k]=1;next();};
+ let i=0;const next=()=>{if(i>=order.length)return;const f=order[i++],bad=()=>{const rt=SX.rt||(SX.rt={});if((rt[f]=(rt[f]||0)+1)<=2){order.push(f);setTimeout(next,800);return;}for(const k of F[f])SX.fail[k]=1;next();};
   try{fetch('sfx/'+f+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer();}).then(ab=>new Promise((ok,no)=>{try{const p=AC.decodeAudioData(ab,ok,no);if(p&&p.catch)p.catch(no);}catch(e){no(e);}}))
    .then(b=>{for(const k of F[f]){try{SX.buf[k]=sxCut(b,SFR[k],!!SXLP[k]);}catch(e){SX.fail[k]=1;}}next();}).catch(bad);}catch(e){bad();}};
  for(let j=0;j<3;j++)next();}
