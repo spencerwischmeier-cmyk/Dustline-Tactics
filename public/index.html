@@ -1611,7 +1611,7 @@ function gqHtml(){return '<p class="lb">Graphics · <b id="gqn">'+GQN[GQ]+'</b><
 let FPSON=false;try{FPSON=localStorage.getItem('dl_fps')==='1';}catch(e){}
 const FPST={n:0,w:0,acc:0,el:null};
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='fpsb')setFps(e.target.checked);});
-function sndCount(){if(!AC)return ' · snd off';let n=0,ok=0,bad=0;for(const k in SFR){n++;if(SX.buf[k])ok++;else if(SX.fail[k])bad++;}let vn=0,vo=0;for(const k of Object.keys(VOX).concat(Object.keys(VOR))){vn++;if(VX.buf[k])vo++;}return ' · snd '+ok+'/'+n+(bad?' ✕'+bad:'')+' · vo '+vo+'/'+vn+' · live '+(AUDST.made-AUDST.freed)+(AUDE?'\n'+AUDE:'');}
+function sndCount(){if(!AC)return ' · snd off';let n=0,ok=0,bad=0;for(const k in SFR){n++;if(SX.buf[k])ok++;else if(SX.fail[k])bad++;}let vn=0,vo=0;for(const k of Object.keys(VOX).concat(Object.keys(VOR))){vn++;if(VX.buf[k])vo++;}return ' · snd '+ok+'/'+n+(bad?' ✕'+bad:'')+' · vo '+vo+'/'+vn+' · live '+(AUDST.made-AUDST.freed)+(MX.bf?' · mus '+Math.round(Object.values(MX.a).reduce((t,a)=>t+(a.buf?a.buf.length*a.buf.numberOfChannels*4:0),0)/1e6)+'MB':'')+(AUDE?'\n'+AUDE:'');}
 const PF={c:{},n:{},st:[]};
 function pfT(k,f,a){const t=performance.now();try{return f(a);}finally{PF.c[k]=(PF.c[k]||0)+performance.now()-t;}}
 /* nested parts (inside the simulation): counted on their own, not added to the total */
@@ -1743,9 +1743,34 @@ try{if(typeof Audio!=='undefined'){if(/iPhone|iPod/.test((typeof navigator!=='un
 function mxFall(){return typeof Audio==='undefined'||MXP.calm.every(k=>MX.fail[k])||MXP.combat.every(k=>MX.fail[k]);}
 /* one track's player. On the engine route it asks for the file in a way that keeps it readable by the engine wherever it is served from;
    direct is a plain player that is never handed to the engine (the last resort below) */
-function mxNew(k,direct){const a=new Audio();if(!direct&&!MX.volOK)try{a.crossOrigin='anonymous';}catch(e){}a.preload='auto';a.loop=!!MXT[k][2];a._st=0;a._pl=0;if(direct){a._nw=1;a._dir=1;}a.addEventListener('error',()=>{if(MX.a[k]===a)mxErr(k);});return a;}
+class BufEl{constructor(k){this.k=k;this._bf=1;this.loop=!!MXT[k][2];this._st=0;this._pl=0;this.preload='auto';this.crossOrigin='';this.volume=1;this._src='';this.buf=null;this.dec=null;
+  this.paused=true;this.ended=false;this.off=0;this.t0=0;this.node=null;this.want=0;this.ls={};this._pt=performance.now();this.pre=AC.createGain();MX.sig[k]=1;}
+ get src(){return this._src;} set src(u){this._kill();this._src=u||'';this.buf=null;this.dec=null;this.off=0;this.ended=false;this.paused=true;this.want=0;}
+ get currentSrc(){return this._src;} get duration(){return this.buf?this.buf.duration:NaN;}
+ get currentTime(){if(this.paused||!this.buf||!this.node)return this.off;let t=this.off+(AC.currentTime-this.t0);const d=this.buf.duration;if(this.loop&&d>0)t%=d;return Math.min(t,d);}
+ set currentTime(v){v=+v||0;const p=!!this.node;if(p)this._kill();this.off=v;this.ended=false;if(p)this._go();}
+ addEventListener(e,f){(this.ls[e]||(this.ls[e]=[])).push(f);} removeEventListener(e,f){const L=this.ls[e];if(L){const i=L.indexOf(f);if(i>=0)L.splice(i,1);}}
+ _fire(e){for(const f of (this.ls[e]||[]).slice())try{f({type:e,target:this});}catch(x){}}
+ _real(){return this._src&&!/^data:/.test(this._src);}
+ load(){this._dec();}
+ _dec(){if(this.buf||this.dec||!this._real())return;const u=this._src,me=this;this.dec=musDec(u).then(b=>{if(me._src!==u)return;me.buf=b;me.dec=null;me._fire('loadedmetadata');me._fire('canplay');if(me.want&&!me.node)me._go();},e=>{if(me._src!==u)return;me.dec=null;me.want=0;me.paused=true;me._fire('error');});}
+ play(){this.ended=false;this.paused=false;if(!this._real())return Promise.resolve();this.want=1;if(this.buf){if(!this.node)this._go();}else this._dec();return Promise.resolve();}
+ pause(){this.want=0;if(this.node){this.off=this.currentTime;this._kill();}this.paused=true;this._pt=performance.now();}
+ _go(){const b=this.buf;if(!b||!AC)return;const s=AC.createBufferSource();s.buffer=b;s.loop=this.loop;s.connect(this.pre);let o=this.off||0;if(o>=b.duration)o=this.loop?o%b.duration:0;this.off=o;this.t0=AC.currentTime;
+  try{s.start(0,o);}catch(e){}this.node=s;this.paused=false;const me=this;
+  s.onended=()=>{if(me.node!==s)return;me.node=null;try{s.disconnect();}catch(e){}if(!me.loop){me.paused=true;me.ended=true;me.off=b.duration;me.want=0;me._fire('ended');}};}
+ _kill(){const s=this.node;this.node=null;if(s){s.onended=null;try{s.stop();}catch(e){}try{s.disconnect();}catch(e){}}}}
+let MUSC=null;
+function musDec(u){return audGet(u,0).then(ab=>new Promise((ok,no)=>{let d=0;const T=setTimeout(()=>{if(!d){d=1;no('music decode timeout');}},30000);
+ const y=b=>{if(d)return;d=1;clearTimeout(T);try{if(PHN&&b.numberOfChannels>1){const n=b.length,o=AC.createBuffer(1,n,b.sampleRate),q=o.getChannelData(0),L=b.getChannelData(0),R2=b.getChannelData(1);for(let i=0;i<n;i++)q[i]=(L[i]+R2[i])*.5;ok(o);}else ok(b);}catch(e){ok(b);}},
+ f=e=>{if(!d){d=1;clearTimeout(T);AUDE=('music '+((e&&(e.name||e.message))||e)+' · '+u.split('/').pop()).slice(0,48);no(e);}};
+ try{if(!MUSC){const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;MUSC=O?new O(1,1,22050):AC;}const p=MUSC.decodeAudioData(ab,y,f);if(p&&p.then)p.then(y,f);}catch(e){f(e);}}));}
+/* songs stopped for 20 s that are not wanted now or picked for this battle are dropped from memory */
+setInterval(()=>{if(!MX.bf)return;const now=performance.now(),w=mxWant(),inB=G&&!atMenu&&!G.demo;for(const k in MX.a){const a=MX.a[k];if(!a._bf||!a.buf||!a.paused||now-a._pt<20000||k===w)continue;
+ if(inB&&MX.pk&&(k===MX.pk.calm||k===MX.pk.combat))continue;a.buf=null;}},5000);
+function mxNew(k,direct){if(MX.bf&&!direct)return new BufEl(k);const a=new Audio();if(!direct&&!MX.volOK)try{a.crossOrigin='anonymous';}catch(e){}a.preload='auto';a.loop=!!MXT[k][2];a._st=0;a._pl=0;if(direct){a._nw=1;a._dir=1;}a.addEventListener('error',()=>{if(MX.a[k]===a)mxErr(k);});return a;}
 function mxMake(){if(MX.on||typeof Audio==='undefined')return;MX.on=true;try{const t=new Audio();t.volume=.5;if(Math.abs(t.volume-.5)>.01)MX.volOK=false;}catch(e){MX.volOK=false;}
- for(const k in MXT){MX.a[k]=mxNew(k);MX.cv[k]=0;}}
+ MX.bf=!MX.volOK&&!!AC&&typeof AudioBuffer!=='undefined';for(const k in MXT){MX.a[k]=mxNew(k);MX.cv[k]=0;}}
 /* last resort: the engine was given a track and nothing came through it. Put a plain player in its place, picking up where the other was,
    so the music is at least heard, at the phone's own volume */
 function mxDirect(k,file){const o=MX.a[k];let t=0;try{t=o.currentTime||0;o.pause();}catch(e){}const a=mxNew(k,1);MX.a[k]=a;delete MX.gn[k];delete MX.an[k];
@@ -1765,7 +1790,7 @@ function mxGesture(){audioInit();try{if(AC&&AC.state!=='running'&&AC.resume)AC.r
    before the gain so mxTick can see that sound is really arriving */
 function mxVol(k,v){const a=MX.a[k];v=v<0?0:v>1?1:v;
  if(MX.volOK){const now=performance.now();if(a._v!=null&&now-a._vt>80&&Math.abs(a.volume-a._v)>.01)MX.volOK=false;else{if(a._v==null||Math.abs(a.volume-v)>.004){a.volume=v;a._v=v;a._vt=now;}return;}}
- if(!MX.gn[k]&&AC&&!a._nw){a._nw=1;try{const s=AC.createMediaElementSource(a),g=AC.createGain();g.gain.value=0;g._v=0;let an=null;try{an=AC.createAnalyser();an.fftSize=256;s.connect(an);}catch(e){an=null;}s.connect(g);g.connect(AC.destination);MX.gn[k]=g;if(an)MX.an[k]=an;}catch(e){}}
+ if(!MX.gn[k]&&AC&&!a._nw){a._nw=1;try{const s=a._bf?a.pre:AC.createMediaElementSource(a),g=AC.createGain();g.gain.value=0;g._v=0;let an=null;try{if(a._bf)throw 0;an=AC.createAnalyser();an.fftSize=256;s.connect(an);}catch(e){an=null;}s.connect(g);g.connect(AC.destination);MX.gn[k]=g;if(an)MX.an[k]=an;}catch(e){}}
  const g=MX.gn[k];if(g&&g._v!==v){g._v=v;try{g.gain.setTargetAtTime(v,AC.currentTime,.03);}catch(e){try{g.gain.value=v;}catch(_){}}}}
 function mxWant(){if(sndM!==0||!MX.on||(typeof document!=='undefined'&&document.hidden))return null;if(!G||atMenu||G.demo)return 'menu';if(G.over)return G.over==='win'?'victory':'defeat';
  if(swAllOn()&&!MXP.sw.every(k=>MX.fail[k]))return mxPk('sw');
@@ -1792,16 +1817,16 @@ function mxTick(){voxPump();sxTick();const now=performance.now(),dt=Math.min(.5,
   if(w&&MX.an[w]&&!MX.sig[w]&&AC.state==='running'){const a=MX.a[w],ct=a.currentTime||0;if(!a.paused&&a._st>=3&&ct>(a._ct||0)+.02){a._ct=ct;const d=MX.ab||(MX.ab=new Uint8Array(256));let s=0;try{MX.an[w].getByteTimeDomainData(d);for(let i=0;i<d.length;i++)if(d[i]<126||d[i]>130){s=1;break;}}catch(e){s=1;}
     if(s)MX.sig[w]=1;else if((MX.ns[w]=(MX.ns[w]||0)+dt)>5){MX.nog=1;for(const k in MX.a)if(!MX.sig[k]){if(MX.gn[k])mxDirect(k);else MX.a[k]._nw=1;}}}}}
  /* within a mood the songs take turns: 30 s before one ends the next is fetched; 2.5 s before, the next starts from the top and they cross over */
- if(w&&MXM[w]&&MX.volOK){const m=MXM[w],a=MX.a[w];if(a._st>=3&&!a.paused&&a.duration>10){if(a.currentTime>a.duration-30&&!MX.nx[m]){const o=mxNext(m,w);MX.nx[m]=o;const b=MX.a[o];if(o!==w&&b&&b._st===2&&!MX.fail[o]){mxSrc(o);try{b.load();}catch(e){}}}
+ if(w&&MXM[w]&&(MX.volOK||MX.bf)){const m=MXM[w],a=MX.a[w];if(a._st>=3&&!a.paused&&a.duration>10){if(a.currentTime>a.duration-30&&!MX.nx[m]){const o=mxNext(m,w);MX.nx[m]=o;const b=MX.a[o];if(o!==w&&b&&b._st===2&&!MX.fail[o]){mxSrc(o);try{b.load();}catch(e){}}}
    if(a.currentTime>a.duration-2.5){const o=MX.nx[m]||mxNext(m,w);MX.nx[m]=null;if(o!==w){MX.pk[m]=o;const b=MX.a[o];if(b._st>=3&&b.paused)try{b.currentTime=0;}catch(e){}}}}}
  /* ...and are fetched ahead once a player has four of the five standing */
  if(G&&!atMenu&&!G.demo&&!G.cp&&MX.swPre!==G&&now-(MX.swC||0)>2000){MX.swC=now;let near=swAllOn();for(const T of [0,1])if(!near&&SWK.filter(k=>G.blds.some(b=>b.team===T&&b.type===k&&b.built&&b.hp>0)).length>=4)near=true;
   if(near){MX.swPre=G;for(const k of ['sw1','sw2']){const a=MX.a[k];if(a&&a._st===2&&!MX.fail[k]){mxSrc(k);try{a.load();}catch(e){}}}}}
- if(MX.warm&&now>MX.warm&&(MXM[w]==='calm'||MXM[w]==='combat')){MX.warm=0;const ck=mxPk('combat'),a=ck&&MX.a[ck];if(!MX.volOK&&AC){for(const m of ['calm','combat']){const kk=mxPk(m),b=kk&&MX.a[kk];if(b&&kk!==w&&b.paused&&b._st>=2&&!MX.fail[kk])mxStart(kk);}}else if(a&&a._st===2){mxSrc(ck);try{a.load();}catch(e){}}}
+ if(MX.warm&&now>MX.warm&&(MXM[w]==='calm'||MXM[w]==='combat')){MX.warm=0;const ck=mxPk('combat'),a=ck&&MX.a[ck];if(!MX.volOK&&!MX.bf&&AC){for(const m of ['calm','combat']){const kk=mxPk(m),b=kk&&MX.a[kk];if(b&&kk!==w&&b.paused&&b._st>=2&&!MX.fail[kk])mxStart(kk);}}else if(a&&a._st===2){mxSrc(ck);try{a.load();}catch(e){}}}
  for(const k in MX.a){const a=MX.a[k],on=k===w&&!MX.fail[k];let cv=MX.cv[k];cv=on?(hold?cv:Math.min(1,cv+dt/(MXT[k][2]?2.2:.3))):hold&&!a.paused?cv:Math.max(0,cv-dt/(quick?.7:2.2));MX.cv[k]=cv;if(a._st<3)continue;
   mxVol(k,cv*duck*mvol()*MXT[k][1]);if(!on&&!a.paused&&(cv<=0||(!MX.volOK&&!MX.gn[k]))&&!mxKeep(k))try{a.pause();}catch(e){}}}
 /* engine route only: the battle's two songs keep playing (silently when not heard) for the whole battle */
-function mxKeep(k){if(MX.volOK||!MX.gn[k]||MX.fail[k])return false;if(k==='menu')return true;if(!(G&&!atMenu&&!G.demo&&!G.over))return true;return !!MX.pk&&(k===MX.pk.calm||k===MX.pk.combat);}
+function mxKeep(k){if(MX.volOK||MX.bf||!MX.gn[k]||MX.fail[k])return false;if(k==='menu')return true;if(!(G&&!atMenu&&!G.demo&&!G.over))return true;return !!MX.pk&&(k===MX.pk.calm||k===MX.pk.combat);}
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MX.on&&!MX.volOK)MX.warm=performance.now()+500;});
 function mxHush(){for(const k in MX.a){MX.cv[k]=0;const a=MX.a[k];if(a._st>=3){mxVol(k,0);try{a.pause();}catch(e){}}}}
 /* ---------- the Sounds menu ----------
