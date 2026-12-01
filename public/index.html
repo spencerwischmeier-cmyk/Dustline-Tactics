@@ -1612,9 +1612,18 @@ let FPSON=false;try{FPSON=localStorage.getItem('dl_fps')==='1';}catch(e){}
 const FPST={n:0,w:0,acc:0,el:null};
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='fpsb')setFps(e.target.checked);});
 function sndCount(){if(!AC)return ' · snd off';let n=0,ok=0,bad=0;for(const k in SFR){n++;if(SX.buf[k])ok++;else if(SX.fail[k])bad++;}let vn=0,vo=0;for(const k of Object.keys(VOX).concat(Object.keys(VOR))){vn++;if(VX.buf[k])vo++;}return ' · snd '+ok+'/'+n+(bad?' ✕'+bad:'')+' · vo '+vo+'/'+vn+(AUDE?'\n'+AUDE:'');}
+const PF={c:{},n:{},st:[]};
+function pfT(k,f,a){const t=performance.now();try{return f(a);}finally{PF.c[k]=(PF.c[k]||0)+performance.now()-t;}}
+/* nested parts (inside the simulation): counted on their own, not added to the total */
+function pfWrap(k){const f=window[k];if(typeof f!=='function'||f._pf)return;const w=function(){const t=performance.now();try{return f.apply(this,arguments);}finally{PF.n[k]=(PF.n[k]||0)+performance.now()-t;}};w._pf=1;window[k]=w;}
+function pfFrame(ms){if(ms>250&&FPSON){let sum=0;const L=[];for(const k in PF.c){sum+=PF.c[k];L.push([k,PF.c[k]]);}for(const k in PF.n)L.push([k,PF.n[k]]);
+  L.push(['other',Math.max(0,ms-sum)]);L.sort((a,b)=>b[1]-a[1]);const ck=G?Math.floor(G.t/60)+':'+String(Math.floor(G.t%60)).padStart(2,'0'):'menu';
+  PF.st.unshift('stall '+Math.round(ms)+'ms @'+ck+': '+L.slice(0,3).map(e=>e[0]+' '+Math.round(e[1])).join(', '));PF.st.length=Math.min(PF.st.length,2);}
+ PF.c={};PF.n={};}
+setTimeout(()=>{for(const k of ['sfx','vox','note','fxAdd','panelBuild','toast','sxPlay','voxPump','mxSync','mxStart','saveGame','wake','fogUpd','updFog'])pfWrap(k);},0);
 function setFps(v){FPSON=!!v;try{localStorage.setItem('dl_fps',FPSON?'1':'0');}catch(e){}if(!FPSON&&FPST.el)FPST.el.style.display='none';}
 function fpsTick(ms){if(!FPSON||!(ms>0))return;const F=FPST;if(!F.el){F.el=document.createElement('div');F.el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 50px);z-index:99;pointer-events:none;font:600 11px/1.3 ui-monospace,Menlo,monospace;color:#ffe9b0;background:rgba(10,8,4,.62);padding:2px 6px;border-radius:5px;white-space:pre';document.body.appendChild(F.el);}
- F.el.style.display='';F.n++;F.acc+=ms;if(ms>F.w)F.w=ms;if(F.acc>=1000){F.el.textContent=Math.round(F.n*1000/F.acc)+'fps · '+Math.round(F.w)+'ms · '+DPR.toFixed(1)+'x'+(G?' · '+G.units.length+'u':'')+sndCount();F.n=0;F.acc=0;F.w=0;}}
+ F.el.style.display='';F.n++;F.acc+=ms;if(ms>F.w)F.w=ms;if(F.acc>=1000){F.el.textContent=Math.round(F.n*1000/F.acc)+'fps · '+Math.round(F.w)+'ms · '+DPR.toFixed(1)+'x'+(G?' · '+G.units.length+'u':'')+sndCount()+(PF.st.length?'\n'+PF.st.join('\n'):'');F.n=0;F.acc=0;F.w=0;}}
 function setGQ(v){GQ=clamp(v|0,0,3);try{localStorage.setItem('dl_gq',''+GQ);}catch(e){}ground=null;CLOUDS=null;if(GQ===0){PT=[];DC=[];TRK=[];}resize();const n=$('gqn'),d=$('gqd');if(n)n.textContent=GQN[GQ];if(d)d.textContent=GQD[GQ];}
 let CLOUDS=null,frN=0;const PCAP=()=>[0,380,620,900][GQ];
 let PCUR=0;try{PCUR=Math.min(6,Math.max(0,+localStorage.getItem('dl_cur')|0));}catch(e){}
@@ -1815,7 +1824,7 @@ function sndPanel(){const row=(k,n,d)=>'<div class="vol'+(volOff(k)?' off':'')+'
   +row('m','Music','The score on the menus and in battle')+row('v','Voice lines','The announcer and your units\' replies')+row('e','Sound effects','Gunfire, explosions, alerts and taps')+'<p class="mpnote" id="volnote" style="margin:0 0 14px;font-size:13px;line-height:1.4">'+volNote()+'</p>';}
 function volTry(k){if(k==='v'){if(sndM!==0||!AC)return;if(!VX.st)voxLoad();voxStop();VX.q.push({k:'unit',p:1,x:performance.now()+2500});voxPump();}
  else if(k==='e'){if(mute||!AC)return;delete sLast.cannon;delete sLast.boom;sfx('cannon');setTimeout(()=>{if(sndOpen())sfx('boom');},420);}}
-if(typeof document!=='undefined'){setInterval(mxTick,100);for(const ev of ['pointerup','touchend','click','keydown'])document.addEventListener(ev,mxGesture,true);for(const ev of ['pointerup','click'])document.addEventListener(ev,()=>mxSync(1));
+if(typeof document!=='undefined'){setInterval(()=>pfT('music',mxTick),100);for(const ev of ['pointerup','touchend','click','keydown'])document.addEventListener(ev,mxGesture,true);for(const ev of ['pointerup','click'])document.addEventListener(ev,()=>mxSync(1));
  document.addEventListener('visibilitychange',()=>{if(document.hidden){mxHush();voxStop();sxHush();}else{try{if(AC&&AC.state!=='running'&&AC.resume)AC.resume();}catch(e){}}});}
 /* ---------- recorded announcer ----------
    Twenty-five spoken lines sit beside the page in voice/, each named for what it reports:
@@ -1912,7 +1921,7 @@ let voT=0,anT=0;
 function speak(txt,rate,pitch,vol){try{const S=window.speechSynthesis;if(!S||typeof SpeechSynthesisUtterance==='undefined')return;const u=new SpeechSynthesisUtterance(txt);if(VOLS.v<=0)return;u.rate=rate;u.pitch=pitch;u.volume=Math.max(0,Math.min(1,vol*volG('v')));u.lang='en-US';VX.tts=performance.now()+500+String(txt).length*75/(rate||1);S.cancel();S.speak(u);}catch(e){}}
 function say(us,ev){if(sndM!==0||!us||!us.length)return;const now=performance.now();if(now-voT<2400||now<VX.until)return;const ty=us[0].type,d=UD[ty],cat=VO[ty]?ty:d.hv?'harv':d.air?'air':d.sea?'sea':d.veh?'veh':'inf',L=VO[cat][ev]||VO[cat].sel;voT=now;if(voxSay(us[0],d.air?'air':d.sea?'sea':d.veh||d.hv?'veh':'inf',ev))return;speak(L[Math.random()*L.length|0],1.12,cat==='veh'||cat==='mcc'?.55:cat==='sea'?.7:cat==='air'?1.25:cat==='hacker'?1.4:.9,.8);}
 function announce(msg){if(sndM!==0)return;const now=performance.now();if(now-anT<7000||now<VX.until)return;anT=now;voT=now;speak(msg,1,1.1,.9);}
-function audioInit(){if(AC)return;try{const C=window.AudioContext||window.webkitAudioContext;AC=new C();MG=AC.createGain();MG.gain.value=0;MG.connect(AC.destination);SG=AC.createGain();SG.gain.value=volG('e')*EFX;sxWire();VXG=AC.createGain();VXG.gain.value=volG('v');VXG.connect(AC.destination);setInterval(musicTick,100);const n=AC.sampleRate*.7|0;noiseB=AC.createBuffer(1,n,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}catch(e){AC=null;}voxLoad();sxLoad();}
+function audioInit(){if(AC)return;try{const C=window.AudioContext||window.webkitAudioContext;AC=new C();MG=AC.createGain();MG.gain.value=0;MG.connect(AC.destination);SG=AC.createGain();SG.gain.value=volG('e')*EFX;sxWire();VXG=AC.createGain();VXG.gain.value=volG('v');VXG.connect(AC.destination);setInterval(()=>pfT('music2',musicTick),100);const n=AC.sampleRate*.7|0;noiseB=AC.createBuffer(1,n,AC.sampleRate);const d=noiseB.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;}catch(e){AC=null;}voxLoad();sxLoad();}
 function tone(f0,f1,dur,vol,type){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type||'square';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g);g.connect(SG||AC.destination);o.start(t);o.stop(t+dur);}
 function noise(dur,vol,freq){const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter(),t=AC.currentTime;s.buffer=noiseB;f.type='lowpass';f.frequency.value=freq;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(SG||AC.destination);s.start(t);s.stop(t+dur);}
 /* ---------- recorded sound effects ----------
@@ -5532,12 +5541,12 @@ function drsTick(ms){if(DRT.G!==G){DRT.G=G;DRT.ema=16.7;DRT.hi=DRT.lo=0;if(DRL){
  if(DRT.ema>(PHN?26:38)&&!(DRT.jit<1.2&&DRT.ema>31.5&&DRT.ema<35.5)){DRT.hi+=s;DRT.lo=0;if(DRT.hi>2&&DRL<DRSL.length-1){if(DRT.upT&&performance.now()-DRT.upT<30000)DRT.upW=Math.min(60,(DRT.upW||6)*2);DRL++;drsApply();}}
  else if(DRL>0&&DRT.ema*Math.pow(DRSL[DRL-1]/DRSL[DRL],2)<(PHN?20:30)){DRT.lo+=s;DRT.hi=0;if(DRT.lo>(DRT.upW||6)){DRL--;DRT.upT=performance.now();drsApply();}}
  else{DRT.hi=Math.max(0,DRT.hi-s);DRT.lo=Math.max(0,DRT.lo-s);}}
-let ATM=null;function frame(t){requestAnimationFrame(frame);drsTick(t-lastT);fpsTick(t-lastT);{const m=!G&&!!atMenu;if(m!==ATM){ATM=m;document.body.classList.toggle('atmenu',m);}}const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;
+let ATM=null;function frame(t){requestAnimationFrame(frame);drsTick(t-lastT);fpsTick(t-lastT);pfFrame(t-lastT);{const m=!G&&!!atMenu;if(m!==ATM){ATM=m;document.body.classList.toggle('atmenu',m);}}const dt=Math.min(.05,(t-lastT)/1000||0);lastT=t;
  if(G&&(!paused||NET)&&!G.over&&!document.hidden){
-  if(NET&&NET.role==='client')clientTick(dt);else{const sp=NET?1:speed,ns=sp>1?2:1;for(let i=0;i<ns&&!G.over;i++)update(dt*sp/ns);if(NET&&!G.over)hostTick(dt);}
-  uiT-=dt;if(uiT<=0){uiT=.2;hud();panel();drawMini();}
+  if(NET&&NET.role==='client')clientTick(dt);else{const sp=NET?1:speed,ns=sp>1?2:1;for(let i=0;i<ns&&!G.over;i++)pfT('update',update,dt*sp/ns);if(NET&&!G.over)hostTick(dt);}
+  uiT-=dt;if(uiT<=0){uiT=.2;pfT('hud',hud);pfT('panel',panel);pfT('minimap',drawMini);}
   if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}}
- if(GQ===0&&(frN++&1))return;draw();}
+ if(GQ===0&&(frN++&1))return;pfT('draw',draw);}
 function mapPrev(M){if(M.prev)return M.prev;const c=document.createElement('canvas');c.width=160;c.height=120;const x=c.getContext('2d'),sx=160/M.w,sy=120/M.h;x.fillStyle=M.col;x.fillRect(0,0,160,120);x.fillStyle='#5e4a34';for(const r of M.mt||[])x.fillRect(r[0]*sx,r[1]*sy,Math.max(3,r[2]*sx),Math.max(3,r[3]*sy));x.fillStyle='#8f7a5c';for(const r of M.mt||[]){if(r[2]>r[3])x.fillRect(r[0]*sx+1,(r[1]+r[3]/2)*sy-.5,r[2]*sx-2,1);else x.fillRect((r[0]+r[2]/2)*sx-.5,r[1]*sy+1,1,r[3]*sy-2);}x.fillStyle='#2c6f80';for(const r of M.lk||[])x.fillRect(r[0]*sx,r[1]*sy,r[2]*sx,r[3]*sy);for(const r of M.rv||[])x.fillRect(r[0]*sx,r[1]*sy,Math.max(3,r[2]*sx),Math.max(3,r[3]*sy));x.fillStyle='#e2d3ab';for(const q of M.br||[]){const r=M.rv[q[0]],v=r[3]>r[2],bx=v?r[0]+r[2]/2:q[1],by=v?q[1]:r[1]+r[3]/2;x.fillRect(bx*sx-4,by*sy-4,8,8);}
  x.fillStyle='#2bbf9f';for(const o of M.ores){x.beginPath();x.arc(o[0]*sx,o[1]*sy,3.2,0,6.3);x.fill();}
  x.strokeStyle='#15110b';x.lineWidth=1.2;for(const q of M.pois){const X=q[1]*sx,Y=q[2]*sy;x.fillStyle='#f3ead8';x.beginPath();x.moveTo(X,Y-5);x.lineTo(X+5,Y);x.lineTo(X,Y+5);x.lineTo(X-5,Y);x.closePath();x.fill();x.stroke();}
