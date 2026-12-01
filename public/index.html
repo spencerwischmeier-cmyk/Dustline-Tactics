@@ -1200,7 +1200,7 @@ function spr(id,key,P,E,run,track,oy,mx){let r=SPM.get(id);if(!r){r={sk:'',sn:0,
    Units of the same kind, side, colors and facing (16 directions, turret too), at about the same size on screen, share one picture,
    made once and reused; a soldier on the move has four stride pictures. Recoil is left out and glows, aerials and lamps are frozen into the picture while the crowd lasts.
    New pictures are limited to 10 a frame (the rest are drawn directly that frame), and pictures unused for a few seconds are freed. */
-let CRW=false,CRON=true,MDN=0,CRB=0,CRN=0;const CRM=new Map(),CRMAX=8e6;
+let CRW=false,CRON=true,MDN=0,CRB=0,CRN=0;const CRM=new Map(),CRMAX=(()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<=600;}catch(e){return false;}})()?4e6:8e6;
 function crSweep(age){age=age||150;for(const [k,e] of CRM)if(SPF-e.f>age){CRN-=e.w*e.h;e.cv.width=e.cv.height=0;CRM.delete(k);}}
 function crowd3(u,d,t,mv,veh){const P=PP(u.x,u.y,0);if(!(P[3]>20))return false;const N=16,S=6.2832/N,q=v=>((Math.round(angN(v-YAW)/S)%N)+N)%N,a=u.a||0,ta=u.ta==null?a:u.ta,qa=veh?q(a):0,qt=q(ta),
   g=!veh&&mv?(((VT*14+u.id)/1.5708)|0)&3:-1,kb=Math.round(Math.log(P[2])*6),
@@ -1995,15 +1995,15 @@ function sxHP(d,sr,fc){const w=2*Math.PI*fc/sr,c=Math.cos(w),al=Math.sin(w)/1.41
  for(let i=0;i<d.length;i++){const x=d[i],y=b0*x+b1*x1+b0*x2-a1*y1-a2*y2;x2=x1;x1=x;y2=y1;y1=y;d[i]=y;}}
 /* cut one piece out of a decoded file: low cut, fades, trim; the rotor is folded over itself so that it loops without a seam */
 function sxCut(b,R,loop){const sr=b.sampleRate,i0=Math.max(0,Math.min(b.length-1,Math.round(R[1]*sr))),n=Math.max(1,Math.min(b.length-i0,Math.round(R[2]*sr))),X=loop?Math.min(n>>1,Math.round(.5*sr)):0,m=n-X,
-  o=AC.createBuffer(b.numberOfChannels,m,sr),fi=Math.min(n,Math.round(R[3]/1e3*sr)),fo=Math.min(n,Math.round(R[4]*sr));
- for(let c=0;c<b.numberOfChannels;c++){const d=new Float32Array(b.getChannelData(c).subarray(i0,i0+n));if(R[6])sxHP(d,sr,R[6]);
+  OC=PHN?1:b.numberOfChannels,o=AC.createBuffer(OC,m,sr),fi=Math.min(n,Math.round(R[3]/1e3*sr)),fo=Math.min(n,Math.round(R[4]*sr));
+ for(let c=0;c<OC;c++){let d;if(OC<b.numberOfChannels){d=new Float32Array(n);const N=b.numberOfChannels;for(let h=0;h<N;h++){const q=b.getChannelData(h);for(let i=0;i<n;i++)d[i]+=q[i0+i]/N;}}else d=new Float32Array(b.getChannelData(c).subarray(i0,i0+n));if(R[6])sxHP(d,sr,R[6]);
   for(let i=0;i<fi;i++)d[i]*=i/fi;for(let i=0;i<fo;i++){const q=Math.cos((fo>1?i/(fo-1):1)*Math.PI/2);d[n-fo+i]*=q*q;}
   for(let i=0;i<X;i++){const a=Math.PI/2*i/X;d[i]=d[i]*Math.sin(a)+d[m+i]*Math.cos(a);}
   const q=o.getChannelData(c),g=R[5];for(let i=0;i<m;i++)q[i]=d[i]*g;}
  return o;}
 /* fetch and prepare the recordings, three files at a time, battle sounds first; nothing is fetched while sound is off */
 let AUDE='',AUDC=null;
-function audCtx(n){if(n%2)return AC;if(AUDC)return AUDC;try{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(O)AUDC=new O(1,1,AC.sampleRate||44100);}catch(e){AUDC=null;}return AUDC||AC;}
+function audCtx(n){if(n%2)return AC;if(AUDC)return AUDC;try{const O=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(O)AUDC=new O(1,1,PHN?24000:(AC.sampleRate||44100));}catch(e){AUDC=null;}return AUDC||AC;}
 function audGet(u,n){return new Promise((ok,no)=>{const X=()=>{try{const x=new XMLHttpRequest();x.open('GET',u,true);x.responseType='arraybuffer';x.onload=()=>{if((x.status===200||x.status===0)&&x.response&&x.response.byteLength)ok(x.response);else no('xhr '+x.status);};x.onerror=()=>no('xhr error');x.send();}catch(e){no('xhr '+e);}};
  if(n%2||typeof fetch==='undefined'){X();return;}try{fetch(u).then(r=>{if(!r.ok)throw 'http '+r.status;return r.arrayBuffer();}).then(ok,()=>X());}catch(e){X();}});}
 function audDec(u,n){n=n|0;return audGet(u,n).then(ab=>new Promise((ok,no)=>{let d=0;const T=setTimeout(()=>{if(!d){d=1;no('decode timeout');}},8000),y=b=>{if(!d){d=1;clearTimeout(T);ok(b);}},f=e=>{if(!d){d=1;clearTimeout(T);no('decode '+((e&&(e.name||e.message))||e));}};
