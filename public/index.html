@@ -1616,9 +1616,11 @@ const PF={c:{},n:{},st:[]};
 function pfT(k,f,a){const t=performance.now();try{return f(a);}finally{PF.c[k]=(PF.c[k]||0)+performance.now()-t;}}
 /* nested parts (inside the simulation): counted on their own, not added to the total */
 function pfWrap(k){const f=window[k];if(typeof f!=='function'||f._pf)return;const w=function(){const t=performance.now();try{return f.apply(this,arguments);}finally{PF.n[k]=(PF.n[k]||0)+performance.now()-t;}};w._pf=1;window[k]=w;}
+PF.me=[];(()=>{try{const M=HTMLMediaElement.prototype;for(const f of ['play','pause','load']){const o=M[f];M[f]=function(){try{if(MX&&MX.a){for(const k in MX.a)if(MX.a[k]===this){if(!(f==='pause'&&this.paused)){PF.me.push([performance.now(),f+' '+k]);if(PF.me.length>12)PF.me.shift();}break;}}}catch(e){}return o.apply(this,arguments);};}}catch(e){}})();
 function pfFrame(ms){if(ms>250&&FPSON){let sum=0;const L=[];for(const k in PF.c){sum+=PF.c[k];L.push([k,PF.c[k]]);}for(const k in PF.n)L.push([k,PF.n[k]]);
   L.push(['other',Math.max(0,ms-sum)]);L.sort((a,b)=>b[1]-a[1]);const ck=G?Math.floor(G.t/60)+':'+String(Math.floor(G.t%60)).padStart(2,'0'):'menu';
-  PF.st.unshift('stall '+Math.round(ms)+'ms @'+ck+': '+L.slice(0,3).map(e=>e[0]+' '+Math.round(e[1])).join(', '));PF.st.length=Math.min(PF.st.length,2);}
+  const nw=performance.now(),me=PF.me.filter(e=>nw-e[0]<ms+2000).map(e=>e[1]+' '+((nw-ms-e[0])/1000).toFixed(1)+'s before');
+  PF.st.unshift('stall '+Math.round(ms)+'ms @'+ck+': '+L.slice(0,3).map(e=>e[0]+' '+Math.round(e[1])).join(', ')+(me.length?' · media: '+me.slice(-2).join(', '):''));PF.st.length=Math.min(PF.st.length,2);}
  PF.c={};PF.n={};}
 setTimeout(()=>{for(const k of ['sfx','vox','note','fxAdd','panelBuild','toast','sxPlay','voxPump','mxSync','mxStart','saveGame','wake','fogUpd','updFog'])pfWrap(k);},0);
 function setFps(v){FPSON=!!v;try{localStorage.setItem('dl_fps',FPSON?'1':'0');}catch(e){}if(!FPSON&&FPST.el)FPST.el.style.display='none';}
@@ -1775,7 +1777,7 @@ function mxNext(m,k){const P=MXP[m],i=P.indexOf(k);for(let j=1;j<=P.length;j++){
 function swAllOn(){return !!(G&&!G.cp&&G.swAll&&Object.keys(G.swAll).length);}
 /* start whatever should be playing now; g is true inside a tap */
 function mxSync(g){if(!MX.on)return null;
- if(G&&!atMenu&&!G.demo&&MX.G!==G){MX.G=G;let n=0;try{n=(+localStorage.getItem('dl_mxr')||0);localStorage.setItem('dl_mxr',String(n+1));}catch(e){}MX.pk={calm:MXP.calm[n%MXP.calm.length],combat:MXP.combat[n%MXP.combat.length],sw:Math.random()<.5?'sw1':'sw2'};MX.nx={};MX.swPre=0;MX.mode='calm';MX.mT=-99;MX.warm=performance.now()+(MX.volOK?8000:700);MU.heat=0;for(const k of MXP.calm.concat(MXP.combat,MXP.sw)){const a=MX.a[k];if(a._st>=3&&a.paused)try{a.currentTime=0;}catch(e){}}}
+ if(G&&!atMenu&&!G.demo&&MX.G!==G){MX.G=G;let n=0;try{n=(+localStorage.getItem('dl_mxr')||0);localStorage.setItem('dl_mxr',String(n+1));}catch(e){}MX.pk={calm:MXP.calm[n%MXP.calm.length],combat:MXP.combat[n%MXP.combat.length],sw:Math.random()<.5?'sw1':'sw2'};MX.nx={};MX.swPre=0;MX.mode='calm';MX.mT=-99;MX.warm=performance.now()+(MX.volOK?8000:0);MU.heat=0;for(const k of MXP.calm.concat(MXP.combat,MXP.sw)){const a=MX.a[k];if(a._st>=3&&a.paused)try{a.currentTime=0;}catch(e){}}}
  const w=mxWant();
  if(w&&!MXT[w][2]&&MX.endG!==G){MX.endG=G;const a=MX.a[w];if(a._st>=3)try{a.pause();a.currentTime=0;}catch(e){}MX.cv[w]=1;}
  if(w){const a=MX.a[w];if(a.paused&&!(a.ended&&!a.loop&&a._st>=3)&&(g||!MX.blk))mxStart(w);}
@@ -1790,7 +1792,7 @@ function mxTick(){voxPump();sxTick();const now=performance.now(),dt=Math.min(.5,
   if(w&&MX.an[w]&&!MX.sig[w]&&AC.state==='running'){const a=MX.a[w],ct=a.currentTime||0;if(!a.paused&&a._st>=3&&ct>(a._ct||0)+.02){a._ct=ct;const d=MX.ab||(MX.ab=new Uint8Array(256));let s=0;try{MX.an[w].getByteTimeDomainData(d);for(let i=0;i<d.length;i++)if(d[i]<126||d[i]>130){s=1;break;}}catch(e){s=1;}
     if(s)MX.sig[w]=1;else if((MX.ns[w]=(MX.ns[w]||0)+dt)>5){MX.nog=1;for(const k in MX.a)if(!MX.sig[k]){if(MX.gn[k])mxDirect(k);else MX.a[k]._nw=1;}}}}}
  /* within a mood the songs take turns: 30 s before one ends the next is fetched; 2.5 s before, the next starts from the top and they cross over */
- if(w&&MXM[w]){const m=MXM[w],a=MX.a[w];if(a._st>=3&&!a.paused&&a.duration>10){if(a.currentTime>a.duration-30&&!MX.nx[m]){const o=mxNext(m,w);MX.nx[m]=o;const b=MX.a[o];if(o!==w&&b&&b._st===2&&!MX.fail[o]){mxSrc(o);try{b.load();}catch(e){}}}
+ if(w&&MXM[w]&&MX.volOK){const m=MXM[w],a=MX.a[w];if(a._st>=3&&!a.paused&&a.duration>10){if(a.currentTime>a.duration-30&&!MX.nx[m]){const o=mxNext(m,w);MX.nx[m]=o;const b=MX.a[o];if(o!==w&&b&&b._st===2&&!MX.fail[o]){mxSrc(o);try{b.load();}catch(e){}}}
    if(a.currentTime>a.duration-2.5){const o=MX.nx[m]||mxNext(m,w);MX.nx[m]=null;if(o!==w){MX.pk[m]=o;const b=MX.a[o];if(b._st>=3&&b.paused)try{b.currentTime=0;}catch(e){}}}}}
  /* ...and are fetched ahead once a player has four of the five standing */
  if(G&&!atMenu&&!G.demo&&!G.cp&&MX.swPre!==G&&now-(MX.swC||0)>2000){MX.swC=now;let near=swAllOn();for(const T of [0,1])if(!near&&SWK.filter(k=>G.blds.some(b=>b.team===T&&b.type===k&&b.built&&b.hp>0)).length>=4)near=true;
@@ -1799,7 +1801,7 @@ function mxTick(){voxPump();sxTick();const now=performance.now(),dt=Math.min(.5,
  for(const k in MX.a){const a=MX.a[k],on=k===w&&!MX.fail[k];let cv=MX.cv[k];cv=on?(hold?cv:Math.min(1,cv+dt/(MXT[k][2]?2.2:.3))):hold&&!a.paused?cv:Math.max(0,cv-dt/(quick?.7:2.2));MX.cv[k]=cv;if(a._st<3)continue;
   mxVol(k,cv*duck*mvol()*MXT[k][1]);if(!on&&!a.paused&&(cv<=0||(!MX.volOK&&!MX.gn[k]))&&!mxKeep(k))try{a.pause();}catch(e){}}}
 /* engine route only: the battle's two songs keep playing (silently when not heard) for the whole battle */
-function mxKeep(k){return !MX.volOK&&!!MX.gn[k]&&!!(G&&!atMenu&&!G.demo&&!G.over)&&MX.pk&&(k===MX.pk.calm||k===MX.pk.combat)&&!MX.fail[k];}
+function mxKeep(k){if(MX.volOK||!MX.gn[k]||MX.fail[k])return false;if(k==='menu')return true;if(!(G&&!atMenu&&!G.demo&&!G.over))return true;return !!MX.pk&&(k===MX.pk.calm||k===MX.pk.combat);}
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden&&MX.on&&!MX.volOK)MX.warm=performance.now()+500;});
 function mxHush(){for(const k in MX.a){MX.cv[k]=0;const a=MX.a[k];if(a._st>=3){mxVol(k,0);try{a.pause();}catch(e){}}}}
 /* ---------- the Sounds menu ----------
