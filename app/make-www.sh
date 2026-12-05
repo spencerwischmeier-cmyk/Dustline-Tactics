@@ -6,7 +6,7 @@
 set -e
 cd "$(dirname "$0")"
 rm -rf www && mkdir -p www
-cp -r ../public/music ../public/sfx ../public/voice ../public/icons www/
+cp -r ../public/music ../public/sfx ../public/voice ../public/icons ../public/fonts www/
 python3 - <<'PY'
 import re
 s=open('../public/index.html',encoding='utf-8').read()
