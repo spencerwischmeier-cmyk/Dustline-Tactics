@@ -1639,6 +1639,8 @@ setTimeout(()=>{for(const k of ['sfx','vox','note','fxAdd','panelBuild','toast',
 function setFps(v){FPSON=!!v;try{localStorage.setItem('dl_fps',FPSON?'1':'0');}catch(e){}if(!FPSON&&FPST.el)FPST.el.style.display='none';}
 function fpsTick(ms){if(!FPSON||!(ms>0))return;const F=FPST;if(!F.el){F.el=document.createElement('div');F.el.id='fpsr';F.el.title='Tap for details';F.el.addEventListener('click',e=>{e.stopPropagation();F.el.classList.toggle('x');F.acc=1e9;});document.body.appendChild(F.el);}
  {const ov=$('ov'),hid=ov&&ov.style.display==='flex'&&!F.el.classList.contains('x');F.el.style.display=hid?'none':'';}F.n++;F.acc+=ms;if(ms>F.w)F.w=ms;if(F.acc>=1000){if(F.acc<1e8){F.fps=Math.round(F.n*1000/F.acc);F.wl=Math.round(F.w);}const x=F.el.classList.contains('x');
+  {const st=F.el.style;if(window.innerHeight>window.innerWidth){const tm=$('tm'),ob=$('obj');let y=tm?tm.getBoundingClientRect().bottom:0;if(ob&&ob.offsetHeight)y=Math.max(y,ob.getBoundingClientRect().bottom);
+    st.top=Math.round(y+4)+'px';st.left=x?'':'calc(50% - 20px)';st.maxWidth=x?'':'calc(100vw - 178px)';}else{st.top='';st.left='';st.maxWidth='';}}
   F.el.textContent=x?GVER+' · '+F.fps+'fps · '+F.wl+'ms · '+DPR.toFixed(1)+'x'+(G?' · '+G.units.length+'u':'')+sndCount()+(PF.st.length?'\n'+PF.st.join('\n'):'\nno stalls'):GVER+' · '+F.fps+'fps · '+F.wl+'ms'+(PF.st.length?' · ⚠'+PF.st.length:'');F.n=0;F.acc=0;F.w=0;}}
 function setGQ(v){GQ=clamp(v|0,0,3);try{localStorage.setItem('dl_gq',''+GQ);}catch(e){}ground=null;CLOUDS=null;if(GQ===0){PT=[];DC=[];TRK=[];}resize();const n=$('gqn'),d=$('gqd');if(n)n.textContent=GQN[GQ];if(d)d.textContent=GQD[GQ];}
 let CLOUDS=null,frN=0;const PCAP=()=>[0,380,620,900][GQ];
@@ -5290,7 +5292,7 @@ function wsRoom(base){const hs={},ph=[],ch=[],peers=new Map(),myId='d'+Math.rand
   leave(){dead=true;try{ws&&ws.close();}catch(e){}return Promise.resolve();}};
  return R;}
 function onServer(){try{return typeof window.DL_SERVER==='string';}catch(e){return false;}}
-const GVER='v174';
+const GVER='v175';
 /* what to tell the player while the server line is down */
 function srvWait(){let st={tries:0,why:''};try{if(ROOM&&ROOM.state)st=ROOM.state();}catch(e){}
  try{if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'no internet connection — multiplayer connects when you\'re back online';}catch(e){}
@@ -5318,8 +5320,16 @@ function lobbyList(){const now=performance.now(),seenC={},list=[];for(const o of
    guest -> host  hi {code,col,cmd,nm,tk,rd}   lobby heartbeat (1 s)        host -> all  hi {lb:code,map,h,g,gt,mo}  lobby state
    any            hi {pi,k} / {po,k}           signal ping and its echo     both         hi {rm:code}              wants a rematch
    watcher        hi {sp:code,nm}              asks to watch a live match   host         go {...,sp:1}             match setup for a watcher */
-const NMBAD=new RegExp('fuck|fuk|fck|shit|cunt|bitch|whore|slut|pussy|penis|vagina|porn|nigg|faggot|fagot|retard|chink|kike|wetback|tranny|nazi|hitler|kkk|heil|pedo|molest|jizz|twat|wank|asshole|arsehole|motherf|incest');
-const nmBad=n=>{const t=String(n).toLowerCase().replace(/[0@4]/g,c=>c==='0'?'o':'a').replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t').replace(/[^a-z]/g,'');return NMBAD.test(t);};
+/* strong words are caught anywhere in the name, also across spaces; short ones only as whole words, so Sheila, Torpedo and Nazir pass */
+const NMBAD=new RegExp('fuck|bitch|whore|pussy|vagina|nigg|faggot|wetback|hitler|molest|jizz|asshole|arsehole|motherf|incest');
+const NMW0='fuk(?:s|er|ers|in|ing)?|fck[a-z]*|shit(?:s|ty|e|ter|ters|ting|ted|show|head[a-z]*|face[a-z]*|bag[a-z]*|hole[a-z]*)?|cunt[a-z]*|slut(?:s|ty)?|twat[a-z]*|wank(?:s|er|ers|ing|y)?|(?:neo)?nazis?|(?:sieg)?heil|pa?edos?|pa?edoph[a-z]*|kikes?|chinks?|trann(?:y|ies)|fagots?|fags?|penis(?:es)?|porn(?:o[a-z]*|s|star[a-z]*|hub)?|kkk|retard(?:s|ed)?',NMW=new RegExp('^(?:'+NMW0+'|[a-z]+shit)$'),NMV=new RegExp('^(?:'+NMW0+')$');
+const nmBad=n=>{const t=String(n).toLowerCase().replace(/[0@4]/g,c=>c==='0'?'o':'a').replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t');
+ if(NMBAD.test(t.replace(/[^a-z]/g,'')))return true;
+ /* words; letters spelled out one at a time ("s h i t") count as one word */
+ const o=[];let run='';for(const x of t.split(/[^a-z]+/)){if(!x)continue;if(x.length===1)run+=x;else{if(run){o.push(run);run='';}o.push(x);}}if(run)o.push(run);
+ if(o.some(x=>NMW.test(x)))return true;
+ /* a word with a symbol in the middle ("fu*k") read without the symbol */
+ return t.split(/\s+/).some(x=>NMV.test(x.replace(/[^a-z]/g,'')));};
 const nmClean=s=>{const n=String(s==null?'':s).replace(/[<>&"'`\\\u0000-\u001f\u007f]/g,'').replace(/\s+/g,' ').trim().slice(0,16);return n&&nmBad(n)?'Player':n;};
 const nmArr=v=>Array.isArray(v)?v.slice(0,2).map(nmClean):[];
 const escH=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -5456,8 +5466,11 @@ function mplInit(){const ov=$('ov');
  ov.addEventListener('input',e=>{const t=e.target;if(!t)return;if(t.id==='mpnm'){PNAME=nmClean(t.value);try{localStorage.setItem('dl_name',PNAME);}catch(_){}renderMP();}
   else if(t.id==='mpjc'){const v=t.value.replace(/[^a-z0-9]/gi,'').slice(0,4).toUpperCase();if(t.value!==v)t.value=v;}});
  ov.addEventListener('keydown',e=>{const t=e.target;if(t&&t.id==='mpjc'&&e.key==='Enter'){e.preventDefault();const b=ov.querySelector('[data-q="jc"]');if(b)b.click();}else if(t&&t.id==='mpnm'&&e.key==='Enter'){e.preventDefault();t.blur();}});
- ov.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='mpnm')t.value=PNAME;});
- setInterval(invTick,500);}
+ ov.addEventListener('change',e=>{const t=e.target;if(t&&t.id==='mpnm'){const raw=String(t.value||'').trim();t.value=PNAME;
+   if(PNAME==='Player'&&raw&&raw.toLowerCase()!=='player'){toast('That name isn\'t allowed — other players will see you as "Player"');setTimeout(()=>{if(atMenu)$('toast').style.opacity=0;},3200);}}});
+ setInterval(invTick,500);
+ /* 3. the status line: draw it again when what it should say changes (waking -> can't reach -> connected) */
+ setInterval(()=>{try{if(!atMenu||menuMode!=='mp'||!onServer()||!ROOM||!$('mpbox'))return;const con=ROOM.connected?ROOM.connected():true,m=con?'':srvWait();if(m!==LOB.swm){LOB.swm=m;const a=document.activeElement;if(!con&&!(a&&(a.id==='mpnm'||a.id==='mpjc')))renderMP();}}catch(e){}},1000);}
 
 function lobbyWatch(){const bad=e=>{LOB.err=(e&&e.code)||'error';renderMP();if(NET&&G&&!G.over)toast('Live connection closed ('+LOB.err+') — the match can\'t continue on this device');},on=(t,f)=>{const gn=LOB.gen|0;try{ROOM.on(t,msg=>{if((LOB.gen|0)!==gn)return;if(msg.sameTab||!msg.data||typeof msg.data!=='object')return;try{f(msg,msg.data);}catch(e){}},bad);}catch(e){}};
  on('ad',(m,d)=>{if(typeof d.code!=='string'||!/^[a-z0-9]{4}$/.test(d.code))return;LOB.ads[d.code]={map:clamp(+d.map|0,0,NSK-1),co:clamp(+d.co|0,0,2),df:+d.df||1,t:performance.now(),lv:d.lv?1:0,f:d.f?1:0,nm:nmArr(d.nm)};lobbyList();});
@@ -5899,8 +5912,11 @@ $('grp').addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.c
 $('grp').addEventListener('pointerup',e=>{const b=e.target.closest&&e.target.closest('[data-g]');if(b)grpUp(+b.getAttribute('data-g'));});
 $('grp').addEventListener('pointerleave',()=>{if(gHold){clearTimeout(gHold.tm);gHold=null;}});
 const P=new Map();let pinch=null;
-cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch(_){}P.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});if(P.size>1){pinch=null;box=null;for(const p of P.values())p.moved=true;}});
-cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch(_){}
+ /* a finger whose lift was never reported must not linger: a new first finger means no other finger is down; a silent one is dropped */
+ {const now=performance.now();if(e.isPrimary){if(P.size){P.clear();pinch=null;box=null;}}else for(const [id,q] of P)if(now-q.t>10000){P.delete(id);pinch=null;}}
+ P.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,t:performance.now()});if(P.size>1){pinch=null;box=null;for(const p of P.values())p.moved=true;}});
+cv.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;p.t=performance.now();
  if(P.size===1){if(!p.moved&&Math.hypot(p.x-p.sx,p.y-p.sy)>9)p.moved=true;if(!p.moved)return;
   if(boxMode)box={x1:p.sx,y1:p.sy,x2:p.x,y2:p.y};else{const mx_=dx/cam.z,my_=dy/cam.z/(V3?SB3:1);if(V3&&YAW){cam.x-=mx_*CY-my_*SY;cam.y-=mx_*SY+my_*CY;}else{cam.x-=mx_;cam.y-=my_;}clampCam();}}
  else if(P.size===2){const [a,b]=[...P.values()],c={x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1,an:Math.atan2(b.y-a.y,b.x-a.x),tw:0,rot:false};
@@ -5911,7 +5927,7 @@ function pUp(e){const p=P.get(e.pointerId);if(!p)return;P.delete(e.pointerId);if
  if(box&&G){const x0=Math.min(box.x1,box.x2),x1=Math.max(box.x1,box.x2),y0=Math.min(box.y1,box.y2),y1=Math.max(box.y1,box.y2);
   let s=G.units.filter(u=>{if(u.team!==ME)return false;const p=w2scr(u.x,u.y,0);return p[0]>x0&&p[0]<x1&&p[1]>y0&&p[1]<y1;});const f=s.filter(u=>!UD[u.type].civ);if(f.length)s=f;setSel(s);box=null;boxMode=false;panel();return;}
  if(P.size===0&&!p.moved&&e.type==='pointerup')tap(e.clientX,e.clientY);}
-cv.addEventListener('pointerup',pUp);for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>{e.preventDefault();},{passive:false});cv.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});cv.addEventListener('pointercancel',pUp);
+cv.addEventListener('pointerup',pUp);for(const ev of ['gesturestart','gesturechange','gestureend'])document.addEventListener(ev,e=>{e.preventDefault();},{passive:false});cv.addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault();},{passive:false});cv.addEventListener('pointercancel',pUp);function pFlush(){if(P.size){P.clear();pinch=null;box=null;}}document.addEventListener('visibilitychange',pFlush);window.addEventListener('pagehide',pFlush);window.addEventListener('blur',pFlush);
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,cam.z*(e.deltaY<0?1.1:.9));},{passive:false});
 function miniGo(e){if(!G)return;const r=mini.getBoundingClientRect();centerOn((e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*H);}
 mini.addEventListener('pointerdown',e=>{try{mini.setPointerCapture(e.pointerId);}catch(_){}mini._d=true;miniGo(e);});
